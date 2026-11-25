@@ -6,8 +6,8 @@
   "description": "Jump segmentation, scalar jump metrics, joint angle outputs, and time-normalised jump waveforms.",
   "entry_points": {
     "analysis": "jump_analysis.jump_analysis",
-    "segmentation": "jump_results.segment_jump",
-    "results": "jump_results.Outputs"
+    "segmentation": "main.segment_jump",
+    "results": "main.Outputs"
   },
   "assets": {
     "directory": "assets"

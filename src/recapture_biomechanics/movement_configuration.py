@@ -12,7 +12,7 @@ class BaseMovementConfiguration(BaseModel):
 
 
 class JumpConfiguration(BaseMovementConfiguration):
-    vertical_signal: Literal["pelvis_vertical", "foot_center_vertical"] = "pelvis_vertical"
+    vertical_signal: Literal["pelvis_vertical", "foot_center_vertical"] = "foot_center_vertical"
 
 
 class SitToStandConfiguration(BaseMovementConfiguration):
@@ -20,13 +20,13 @@ class SitToStandConfiguration(BaseMovementConfiguration):
 
 
 class RowingConfiguration(BaseMovementConfiguration):
-    cycle_signal: Literal["wrist_anterior"] = "wrist_anterior"
+    cycle_signal: Literal["wrist_anterior", "wrist_relative_to_toe"] = "wrist_anterior"
     maximum_cycles: int | None = Field(default=None, ge=1)
 
 
 class CyclingConfiguration(BaseMovementConfiguration):
     side: Literal["auto", "left", "right", "bilateral"] = "bilateral"
-    cycle_signal: Literal["foot_center_vertical"] = "foot_center_vertical"
+    cycle_signal: Literal["foot_center_vertical", "ankle_vertical"] = "foot_center_vertical"
     maximum_cycles: int | None = Field(default=None, ge=1)
 
 

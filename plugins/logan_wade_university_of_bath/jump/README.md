@@ -2,17 +2,14 @@
 
 Author: Logan Wade, University of Bath
 
-This movement plugin contains jump segmentation and result generation code.
-Graph export will be added after the gait graph schema workflow has been
-finalised.
+This movement plugin detects jumps and calculates movement-specific measures.
+Its V3 entrypoint adapts the results to typed Analysis outputs.
 
 ## Files
 
 - `jump_analysis.py`: jump event detection and movement-specific analysis.
-- `jump_results.py`: jump result calculation and result dictionary creation.
-- `assets/`: movement-specific images or visual assets used by graph displays.
+- `main.py`: jump result calculation and result dictionary creation.
 
-## Current Status
-
-This plugin uses shared infrastructure from `recapture_core` and does not depend
-on the old `movement_processing_main` package layout.
+The V3 entrypoint is `recapture_biomechanics.jump.entrypoint:run` in the package
+root. The files in this directory contain the movement analysis and result map
+adapted by that entrypoint.

@@ -210,6 +210,7 @@ class jump_analysis(kinematics):
         # take-off and landing from baseline crossing.
         pelvis_vertical = self._smooth_signal(self._get_vertical_body_signal())
         toe_vertical = self._smooth_signal(self._get_vertical_foot_signal())
+        event_vertical = self._get_primary_vertical_signal(pelvis_vertical, toe_vertical)
         toe_velocity = np.gradient(toe_vertical, time)
         pelvis_velocity = np.gradient(pelvis_vertical, time)
 
@@ -247,22 +248,22 @@ class jump_analysis(kinematics):
         baseline_slice = slice(0, min(len(time), window_samples))
         pelvis_baseline = float(np.median(pelvis_vertical[baseline_slice]))
         pelvis_noise = float(np.std(pelvis_vertical[baseline_slice]))
-        foot_baseline = float(np.median(toe_vertical[baseline_slice]))
-        foot_noise = float(np.std(toe_vertical[baseline_slice]))
+        event_baseline = float(np.median(event_vertical[baseline_slice]))
+        event_noise = float(np.std(event_vertical[baseline_slice]))
 
         # Thresholds are noise-adaptive, with practical minimum values to avoid
         # overfitting to very quiet recordings.
         min_pelvis_rise = max(0.03, 4 * pelvis_noise)
         pelvis_recovery_tolerance = max(0.01, 2 * pelvis_noise)
         downward_threshold = min(-0.03, 0.08 * np.min(pelvis_velocity))
-        baseline_crossing_threshold = foot_baseline + max(0.005, 2 * foot_noise)
-        airborne_threshold = foot_baseline + max(0.02, 6 * foot_noise)
-        airborne_mask = toe_vertical >= airborne_threshold
-        landing_threshold = foot_baseline + max(0.01, 3 * foot_noise)
+        baseline_crossing_threshold = event_baseline + max(0.005, 2 * event_noise)
+        airborne_threshold = event_baseline + max(0.02, 6 * event_noise)
+        airborne_mask = event_vertical >= airborne_threshold
+        landing_threshold = event_baseline + max(0.01, 3 * event_noise)
 
         airborne_runs = self._extract_sustained_runs(airborne_mask, min_flight_samples)
         if len(airborne_runs) == 0:
-            raise ValueError('Could not detect any jump take-off events from foot marker height.')
+            raise ValueError('Could not detect jump take-off events from the selected vertical signal.')
 
         # Still runs are used to anchor pre-jump standing and post-landing
         # stabilization. A slightly more permissive version is used after
@@ -281,17 +282,17 @@ class jump_analysis(kinematics):
         landing_end_methods = []
         for airborne_start_idx, airborne_end_idx in airborne_runs:
             # The airborne mask is intentionally conservative. These refinements
-            # move take-off/landing back to the foot baseline crossing.
+            # move take-off/landing back to the selected signal's baseline.
             takeoff_idx = self._refine_takeoff_to_baseline_crossing(
-                toe_vertical, airborne_start_idx, baseline_crossing_threshold)
+                event_vertical, airborne_start_idx, baseline_crossing_threshold)
             landing_idx = self._refine_landing_to_baseline_crossing(
-                toe_vertical, airborne_end_idx, baseline_crossing_threshold)
+                event_vertical, airborne_end_idx, baseline_crossing_threshold)
 
-            # Require the foot to settle back near baseline after landing before
-            # accepting the flight candidate.
+            # Require the selected signal to settle back near baseline after
+            # landing before accepting the flight candidate.
             sustained_landing_idx = self._first_sustained_condition(
                 np.arange(len(time)) >= landing_idx,
-                toe_vertical <= landing_threshold,
+                event_vertical <= landing_threshold,
                 min_sustain
             )
             if sustained_landing_idx is None:
@@ -668,6 +669,11 @@ class jump_analysis(kinematics):
         if self.vertical_signal == 'hip_center_vertical':
             return self._get_hip_center()[:, 1]
         return self._get_pelvis_reference()[:, 1]
+
+    def _get_primary_vertical_signal(self, pelvis_vertical, foot_vertical):
+        if self.vertical_signal == 'foot_center_vertical':
+            return foot_vertical
+        return pelvis_vertical
 
     def _get_vertical_foot_signal(self):
         toe_markers = []

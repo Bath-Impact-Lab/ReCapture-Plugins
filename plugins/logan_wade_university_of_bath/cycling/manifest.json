@@ -6,8 +6,8 @@
   "description": "Ergometer cycling segmentation, scalar metrics, joint angle outputs, and time-normalised cycling waveforms.",
   "entry_points": {
     "analysis": "ergo_cycling_analysis.ergo_cycling_analysis",
-    "segmentation": "ergo_cycling_results.segment_cycling",
-    "results": "ergo_cycling_results.Outputs"
+    "segmentation": "main.segment_cycling",
+    "results": "main.Outputs"
   },
   "assets": {
     "directory": "assets"

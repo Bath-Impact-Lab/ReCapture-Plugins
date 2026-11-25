@@ -3,8 +3,8 @@
     ReCapture processing: ergo_cycling_analysis.py
     ---------------------------------------------------------------------------
 
-    Initial scaffold for cycle segmentation of ergometer cycling trials using
-    ankle-marker-based top-dead-center surrogate events.
+    Ergometer cycling cycle segmentation using ankle-marker-based
+    top-dead-center surrogate events.
 --------------------------------------------------------------------------------
 """
 
@@ -436,9 +436,13 @@ class ergo_cycling_analysis(kinematics):
         return np.mean(np.array(pelvis_markers), axis=0)
 
     def _estimate_min_peak_distance(self, signal):
-        dt = np.diff(self.markerDict['time'][:2])[0]
-        if dt <= 0:
-            return 10
+        time = np.asarray(self.markerDict['time'], dtype=float)
+        if len(time) < 2 or not np.all(np.isfinite(time)):
+            raise ValueError('Cycling event detection requires a valid marker time vector.')
+        dt_values = np.diff(time)
+        if np.any(dt_values <= 0):
+            raise ValueError('Cycling marker times must be strictly increasing.')
+        dt = float(np.median(dt_values))
         # Conservative default for cycling cadence up to ~120 rpm.
         min_cycle_seconds = 0.45
         return max(10, int(np.round(min_cycle_seconds / dt)))
@@ -481,8 +485,11 @@ class ergo_cycling_analysis(kinematics):
         return r_clean, l_clean, is_usable, usable_cycles
 
     def _build_cycle_events_for_side(self, tdc_peaks, side, n_cycles=-1):
+        tdc_peaks = np.asarray(tdc_peaks, dtype=int)
         if len(tdc_peaks) < 2:
-            raise Exception(f'Not enough cycling cycles found for side {side}.')
+            raise ValueError(f'Not enough cycling cycles found for side {side}.')
+        if n_cycles == 0 or n_cycles < -1:
+            raise ValueError('n_cycles must be -1 or a positive integer.')
 
         available_cycles = len(tdc_peaks) - 1
         if available_cycles < n_cycles:
@@ -493,12 +500,11 @@ class ergo_cycling_analysis(kinematics):
             n_cycles = available_cycles
             print('Processing {} cycling cycles, side: {}.'.format(n_cycles, side))
 
-        cycle_events = np.zeros((n_cycles, 3), dtype=int)
-        for i in range(n_cycles):
-            start_idx = tdc_peaks[-i-2]
-            end_idx = tdc_peaks[-i-1]
-            half_idx = int(np.round((start_idx + end_idx) / 2))
-            cycle_events[i, :] = [start_idx, half_idx, end_idx]
+        selected_peaks = tdc_peaks[-(n_cycles + 1):]
+        starts = selected_peaks[:-1]
+        ends = selected_peaks[1:]
+        half = np.round((starts + ends) / 2).astype(int)
+        cycle_events = np.column_stack((starts, half, ends))
 
         cycle_times = self.markerDict['time'][cycle_events]
 

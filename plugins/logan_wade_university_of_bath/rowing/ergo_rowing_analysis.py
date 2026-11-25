@@ -3,8 +3,8 @@
     ReCapture processing: ergo_rowing_analysis.py
     ---------------------------------------------------------------------------
 
-    Initial scaffold for ergometer rowing cycle segmentation using the most
-    anterior hand position as a surrogate catch event.
+    Ergometer rowing cycle segmentation using the anterior hand position as a
+    surrogate catch event.
 --------------------------------------------------------------------------------
 """
 
@@ -277,33 +277,29 @@ class ergo_rowing_analysis(kinematics):
         min_distance = self._estimate_min_peak_distance(wrist_signal)
 
         prominence_levels = [0.1, 0.05]
-        catch_peaks = None        
+        catch_peaks = None
         for prominence in prominence_levels:
-            peaks, param = find_peaks(wrist_signal, prominence=prominence, distance=min_distance, width=min_distance/3)
+            peaks, _ = find_peaks(
+                wrist_signal, prominence=prominence, distance=min_distance,
+                width=min_distance / 3)
             peaks = self._confirm_peaks_with_velocity_zero_crossing(wrist_signal, peaks)
-            
-            #filter if variables are way lower than the three max peaks
+
+            # Ignore small wrist excursions while retaining enough catches to
+            # construct at least two complete strokes.
             peak_values = wrist_signal[peaks]
-            top3 = np.sort(peak_values)[-3:]
-            avg_top3 = np.mean(top3)
-            threshold = 0.5 * avg_top3
-            valid_mask = peak_values >= threshold
-            filtered_peaks = peaks[valid_mask]
-            
-            if len(peaks) >= 3:
+            if len(peak_values) >= 3:
+                top3 = np.sort(peak_values)[-3:]
+                threshold = 0.5 * np.mean(top3)
+                filtered_peaks = peaks[peak_values >= threshold]
+            else:
+                filtered_peaks = np.array([], dtype=int)
+
+            if len(filtered_peaks) >= 3:
                 catch_peaks = filtered_peaks
                 break
 
         if catch_peaks is None or len(catch_peaks) <=2:
             raise ValueError('Could not detect enough rowing catch events from wrist position.')
-
-        print(
-            f"[debug rowing] trial={self.trialName if hasattr(self, 'trialName') else 'unknown'} "
-            f"marker_len={len(self.markerDict['time'])} "
-            f"coord_len={len(self.coordinateValues)} "
-            f"n_peaks={len(catch_peaks)} "
-            f"max_peak={int(np.max(catch_peaks))}"
-        )
 
         side_events = {}
         for side in ['r', 'l']:
@@ -368,12 +364,10 @@ class ergo_rowing_analysis(kinematics):
 
     def _prepare_detection_signal(self, signal):
         signal = np.asarray(signal, dtype=float)
+        if signal.ndim != 1 or len(signal) < 5 or not np.all(np.isfinite(signal)):
+            raise ValueError('Rowing detection requires at least five finite wrist samples.')
 
-        win = min(len(signal) - 1 if len(signal) % 2 == 0 else len(signal), 31)
-        if win < 5:
-            win = 5
-        if win % 2 == 0:
-            win += 1
+        win = min(len(signal) if len(signal) % 2 else len(signal) - 1, 31)
         signal_smooth = savgol_filter(signal, window_length=win, polyorder=2)
 
         baseline_win = max(101, min(len(signal) // 10 * 2 + 1, 301))
@@ -429,15 +423,22 @@ class ergo_rowing_analysis(kinematics):
         return np.array(sorted(set(confirmed_peaks)), dtype=int)
 
     def _estimate_min_peak_distance(self, signal):
-        dt = np.diff(self.markerDict['time'][:2])[0]
-        if dt <= 0:
-            return 10
+        time = np.asarray(self.markerDict['time'], dtype=float)
+        if len(time) < 2 or not np.all(np.isfinite(time)):
+            raise ValueError('Rowing event detection requires a valid marker time vector.')
+        dt_values = np.diff(time)
+        if np.any(dt_values <= 0):
+            raise ValueError('Rowing marker times must be strictly increasing.')
+        dt = float(np.median(dt_values))
         min_cycle_seconds = 0.8
         return max(10, int(np.round(min_cycle_seconds / dt)))
 
     def _build_cycle_events_for_side(self, catch_peaks, side, n_cycles=-1):
+        catch_peaks = np.asarray(catch_peaks, dtype=int)
         if len(catch_peaks) < 2:
-            raise Exception(f'Not enough rowing cycles found for side {side}.')
+            raise ValueError(f'Not enough rowing cycles found for side {side}.')
+        if n_cycles == 0 or n_cycles < -1:
+            raise ValueError('n_cycles must be -1 or a positive integer.')
 
         available_cycles = len(catch_peaks) - 1
         if available_cycles < n_cycles:
@@ -448,12 +449,11 @@ class ergo_rowing_analysis(kinematics):
             n_cycles = available_cycles
             print('Processing {} rowing cycles, side: {}.'.format(n_cycles, side))
 
-        cycle_events = np.zeros((n_cycles, 3), dtype=int)
-        for i in range(n_cycles):
-            start_idx = catch_peaks[-i-2]
-            end_idx = catch_peaks[-i-1]
-            half_idx = int(np.round((start_idx + end_idx) / 2))
-            cycle_events[i, :] = [start_idx, half_idx, end_idx]
+        selected_peaks = catch_peaks[-(n_cycles + 1):]
+        starts = selected_peaks[:-1]
+        ends = selected_peaks[1:]
+        half = np.round((starts + ends) / 2).astype(int)
+        cycle_events = np.column_stack((starts, half, ends))
 
         cycle_times = self.markerDict['time'][cycle_events]
 

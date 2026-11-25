@@ -1,12 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-Basic results wrapper for jump trials.
-
-TODO: Update this results script to match the graph schema now used by
-gait_results.py. Outputs should be reorganised into schema-compatible
-Temporospatial, jointAngle_discrete, and jointAngle_timeseries-style
-sections before this plugin is used by the graphing package.
-"""
+"""Build jump result maps consumed by the ReCapture V3 result adapter."""
 
 from time import perf_counter
 import numpy as np

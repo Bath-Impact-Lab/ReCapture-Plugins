@@ -6,8 +6,8 @@
   "description": "Ergometer rowing segmentation, scalar metrics, joint angle outputs, and time-normalised rowing waveforms.",
   "entry_points": {
     "analysis": "ergo_rowing_analysis.ergo_rowing_analysis",
-    "segmentation": "ergo_rowing_results.segment_rowing",
-    "results": "ergo_rowing_results.Outputs"
+    "segmentation": "main.segment_rowing",
+    "results": "main.Outputs"
   },
   "assets": {
     "directory": "assets"

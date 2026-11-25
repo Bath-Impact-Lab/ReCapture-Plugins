@@ -1,12 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-Basic results wrapper for sit-to-stand trials.
-
-TODO: Update this results script to match the graph schema now used by
-gait_results.py. Outputs should be reorganised into schema-compatible
-Temporospatial, jointAngle_discrete, and jointAngle_timeseries-style
-sections before this plugin is used by the graphing package.
-"""
+"""Build sit-to-stand result maps consumed by the ReCapture V3 adapter."""
 
 import os
 import sys

@@ -195,7 +195,9 @@ def _curves(value: Any) -> list[list[float]]:
         return [[float(item) for item in values]] if values and all(item is not None for item in values) else []
     if array.ndim != 2:
         return []
-    if array.shape[0] >= array.shape[1]:
+    # Legacy angle graphs are 101 samples by cycle. Do not infer orientation
+    # from cycle count: long trials can contain more than 101 cycles.
+    if array.shape[0] == 101 or (array.shape[0] >= array.shape[1] and array.shape[1] != 101):
         array = array.T
     curves = []
     for row in array:

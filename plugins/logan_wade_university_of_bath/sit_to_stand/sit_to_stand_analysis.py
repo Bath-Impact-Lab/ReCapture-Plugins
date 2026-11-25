@@ -915,7 +915,5 @@ class sit_to_stand_analysis(kinematics):
 
 
 def segment_STS(*args, **kwargs):
-    raise NotImplementedError(
-        'segment_STS has been replaced by sit_to_stand_analysis. '
-        'Use sit_to_stand_results.segment_sit_to_stand instead.'
-    )
+    """Backward-compatible constructor for the current sit-to-stand analysis."""
+    return sit_to_stand_analysis(*args, **kwargs)
